@@ -30,8 +30,8 @@ class Odstupenieodzmluvy extends Module
     {
         $this->name = 'odstupenieodzmluvy';
         $this->tab = 'front_office_features';
-        $this->version = '0.1.2';
-        $this->author = 'Odstúpenie od zmluvy';
+        $this->version = '0.1.3';
+        $this->author = 'Patrik Kramár';
         $this->bootstrap = true;
         $this->need_instance = 0;
         $this->ps_versions_compliancy = ['min' => '1.7.8.0', 'max' => _PS_VERSION_];
@@ -91,7 +91,7 @@ class Odstupenieodzmluvy extends Module
             $days = filter_var(Tools::getValue(self::CONFIG_DAYS), FILTER_VALIDATE_INT, [
                 'options' => ['min_range' => 1, 'max_range' => 3650],
             ]);
-            $email = Tools::getValue(self::CONFIG_EMAIL, '');
+            $recipients = WithdrawalMail::parseNotificationRecipients(Tools::getValue(self::CONFIG_EMAIL, ''));
             $instructions = Tools::getValue(self::CONFIG_INSTRUCTIONS, '');
             $method = Tools::getValue(self::CONFIG_GUEST_METHODS);
             $submission = Tools::getValue(self::CONFIG_GUEST_SUBMISSION);
@@ -100,12 +100,13 @@ class Odstupenieodzmluvy extends Module
             } elseif (!is_string($method) || !isset(self::GUEST_METHODS[$method])
                 || !is_string($submission) || !isset(self::GUEST_SUBMISSIONS[$submission])) {
                 $message = $this->displayError('Vyberte jednu metódu načítania položiek a jedno pravidlo prijatia podania.');
-            } elseif (!$days || !is_string($email) || !is_string($instructions)
-                || (trim($email) !== '' && !Validate::isEmail(trim($email)))
+            } elseif ($recipients === null) {
+                $message = $this->displayError('Uveďte platné e-mailové adresy a oddeľte ich čiarkami.');
+            } elseif (!$days || !is_string($instructions)
                 || Tools::strlen($instructions) > 4000) {
-                $message = $this->displayError('Skontrolujte lehotu (1 až 3650 dní), e-mail a dĺžku pokynov (maximálne 4000 znakov).');
+                $message = $this->displayError('Skontrolujte lehotu (1 až 3650 dní) a dĺžku pokynov (maximálne 4000 znakov).');
             } elseif (Configuration::updateValue(self::CONFIG_DAYS, $days)
-                && Configuration::updateValue(self::CONFIG_EMAIL, trim($email))
+                && Configuration::updateValue(self::CONFIG_EMAIL, implode(', ', $recipients))
                 && Configuration::updateValue(self::CONFIG_INSTRUCTIONS, trim($instructions))
                 && Configuration::updateValue(self::CONFIG_GUEST_METHODS, $method)
                 && Configuration::updateValue(self::CONFIG_GUEST_SUBMISSION, $submission)) {
@@ -138,8 +139,8 @@ class Odstupenieodzmluvy extends Module
             'input' => [
                 ['type' => 'text', 'label' => 'Orientačná lehota v dňoch', 'name' => self::CONFIG_DAYS,
                     'required' => true, 'desc' => 'Predvolene 14 dní. Ovplyvňuje farebné označenie objednávky podľa posledného stavu Doručené. Podania po tejto lehote zostávajú dostupné.'],
-                ['type' => 'text', 'label' => 'E-mail pre upozornenia e-shopu', 'name' => self::CONFIG_EMAIL,
-                    'desc' => 'Prázdne pole použije kontaktný e-mail obchodu. Odosielateľ sa riadi nastaveniami pošty PrestaShopu.'],
+                ['type' => 'text', 'label' => 'E-maily pre upozornenia e-shopu', 'name' => self::CONFIG_EMAIL,
+                    'desc' => 'Viac adries oddeľte čiarkami. Ak pole necháte prázdne, upozornenia prídu na kontaktný e-mail obchodu.'],
                 ['type' => 'textarea', 'label' => 'Pokyny na vrátenie tovaru', 'name' => self::CONFIG_INSTRUCTIONS,
                     'rows' => 4, 'desc' => 'Voliteľný text, napríklad adresa na vrátenie tovaru. Pridáva sa do potvrdenia zákazníkovi.'],
                 ['type' => 'radio', 'label' => 'Spôsob načítania položiek pre hosťa', 'name' => self::CONFIG_GUEST_METHODS,

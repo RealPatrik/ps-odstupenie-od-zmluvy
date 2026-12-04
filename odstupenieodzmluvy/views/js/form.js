@@ -75,7 +75,7 @@ document.addEventListener('DOMContentLoaded', function () {
             status.textContent = 'Načítané položky: ' + result.items.length + '.';
         } catch (error) {
             if (!request.signal.aborted) {
-                status.textContent = 'Položky sa nepodarilo načítať. Použite tlačidlo Načítať položky.';
+                status.textContent = 'Položky sa nepodarilo načítať. Použite tlačidlo Načítať produkty.';
             }
         } finally {
             if (pending === request) {

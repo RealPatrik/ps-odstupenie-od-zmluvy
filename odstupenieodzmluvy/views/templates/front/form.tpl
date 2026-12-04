@@ -20,11 +20,6 @@
       {/if}
     </section>
   {else}
-    {if $odzw_errors}
-      <div class="alert alert-danger" role="alert">
-        <ul>{foreach $odzw_errors as $odzw_error}<li>{$odzw_error|escape:'html':'UTF-8'}</li>{/foreach}</ul>
-      </div>
-    {/if}
     {if $odzw_notice}<p class="alert alert-info" role="status">{$odzw_notice|escape:'html':'UTF-8'}</p>{/if}
     <form method="post" id="odzw-form" action="{$odzw_action|escape:'html':'UTF-8'}" data-account="{if $odzw_account}1{else}0{/if}">
       <input type="hidden" name="withdrawal_token" value="{$odzw_token|escape:'html':'UTF-8'}">
@@ -53,7 +48,6 @@
                 </label>
               {/foreach}
             </div>
-            <button type="submit" class="btn btn-outline-primary odzw-load" name="withdrawal_action" value="load_order" formnovalidate>Načítať položky</button>
           {else}
             <p>Pod týmto účtom zatiaľ neevidujeme žiadnu objednávku.</p>
           {/if}
@@ -81,82 +75,63 @@
           <legend>Objednávka</legend>
           <label for="odzw-order-number">ID alebo referencia objednávky</label>
           <input id="odzw-order-number" class="form-control" name="order_number" maxlength="120" value="{$odzw_order_number|escape:'html':'UTF-8'}"{if !$odzw_allow_unmatched} required{/if}>
-          {if !$odzw_items}
-            <details class="odzw-verify"{if $odzw_notice || $odzw_errors} open{/if}>
-              <summary>Načítať položky z objednávky</summary>
-              <p>Použite ID alebo referenciu a e-mail z objednávky.</p>
-              {if $odzw_guest_method == 'email'}
-                <div class="odzw-method">
-                  <h3>Kód z e-mailu</h3>
-                  <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="request_code" formnovalidate>Poslať kód</button>
-                  <div class="odzw-code">
-                    <label for="odzw-code">Šesťmiestny kód
-                      <input id="odzw-code" class="form-control" name="verification_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
-                    </label>
-                    <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="verify_code" formnovalidate>Overiť kód a načítať</button>
-                  </div>
-                </div>
-              {elseif $odzw_guest_method == 'postcode'}
-                <div class="odzw-method">
-                  <div class="odzw-code">
-                    <label for="odzw-postcode">PSČ z dodacej alebo fakturačnej adresy
-                      <input id="odzw-postcode" class="form-control" name="order_postcode" autocomplete="postal-code" maxlength="32">
-                    </label>
-                    <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="verify_postcode" formnovalidate>Overiť PSČ a načítať</button>
-                  </div>
-                </div>
-              {elseif $odzw_guest_method == 'basic'}
-                <div class="odzw-method">
-                  <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="lookup_basic" formnovalidate>Načítať položky</button>
-                </div>
-              {/if}
-            </details>
-          {/if}
-          {if $odzw_allow_unmatched && !$odzw_items}
-            <div class="odzw-verify">
-              <label for="odzw-order-details">Doplňujúce údaje k objednávke</label>
-              <textarea id="odzw-order-details" class="form-control" name="order_details" rows="3" maxlength="500" aria-describedby="odzw-order-details-help">{$odzw_order_details|escape:'html':'UTF-8'}</textarea>
-              <p class="odzw-hint" id="odzw-order-details-help">Ak nepoznáte číslo objednávky, uveďte napríklad číslo faktúry alebo približný dátum nákupu a názov tovaru.</p>
-            </div>
-          {elseif $odzw_order_details}
-            <input type="hidden" name="order_details" value="{$odzw_order_details|escape:'html':'UTF-8'}">
-          {/if}
         </fieldset>
       {/if}
 
-      {if $odzw_account || $odzw_items}
+      {if !$odzw_account || $odzw_orders}
         <fieldset class="odzw-section">
           <legend>Položky, ktorých sa odstúpenie týka</legend>
-          <p class="odzw-hint">Označte položky a podľa potreby upravte množstvo.</p>
-          <p id="odzw-items-message" role="status">{if !$odzw_items && $odzw_account}Po výbere objednávky sa zobrazia jej položky.{/if}</p>
-          <div id="odzw-items" class="odzw-items">
-            {foreach $odzw_items as $odzw_item}
-              <div class="odzw-item">
-                <label>
-                  <input type="checkbox" name="items[{$odzw_item.id|intval}]" value="1"{if isset($odzw_selected[$odzw_item.id])} checked{/if}>
-                  <span>{$odzw_item.name|escape:'html':'UTF-8'}</span>
+          {if $odzw_account}
+            <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="load_order" formnovalidate>Načítať produkty</button>
+          {elseif !$odzw_items}
+            {if $odzw_guest_method == 'email'}
+              <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="request_code" formnovalidate>Poslať kód</button>
+              <div class="odzw-code">
+                <label for="odzw-code">Šesťmiestny kód
+                  <input id="odzw-code" class="form-control" name="verification_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
                 </label>
-                <label class="odzw-quantity">Množstvo
-                  <input class="form-control" type="number" inputmode="numeric" min="1" max="{$odzw_item.quantity|intval}" name="quantities[{$odzw_item.id|intval}]" value="{if isset($odzw_quantities[$odzw_item.id])}{$odzw_quantities[$odzw_item.id]|intval}{else}{$odzw_item.quantity|intval}{/if}">
-                </label>
+                <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="verify_code" formnovalidate>Overiť kód a načítať produkty</button>
               </div>
-            {/foreach}
-          </div>
-        </fieldset>
-      {/if}
+            {elseif $odzw_guest_method == 'postcode'}
+              <div class="odzw-code">
+                <label for="odzw-postcode">PSČ z dodacej alebo fakturačnej adresy
+                  <input id="odzw-postcode" class="form-control" name="order_postcode" autocomplete="postal-code" maxlength="32">
+                </label>
+                <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="verify_postcode" formnovalidate>Overiť PSČ a načítať produkty</button>
+              </div>
+            {elseif $odzw_guest_method == 'basic'}
+              <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="lookup_basic" formnovalidate>Načítať produkty</button>
+            {/if}
+          {/if}
 
-      {if $odzw_allow_manual}
-        <fieldset class="odzw-section">
-          <legend>Ručné vyplnenie položiek</legend>
-          {if !$odzw_account && !$odzw_items && $odzw_allow_unmatched}
-            <p class="odzw-hint">Odstúpenie môžete podať aj vtedy, keď sa položky nepodarí načítať.</p>
+          {if $odzw_account || $odzw_items}
+            <p class="odzw-hint odzw-item-instructions">Označte položky a podľa potreby upravte množstvo.</p>
+            <p id="odzw-items-message" role="status">{if !$odzw_items && $odzw_account}Po výbere objednávky sa zobrazia jej položky.{/if}</p>
+            <div id="odzw-items" class="odzw-items">
+              {foreach $odzw_items as $odzw_item}
+                <div class="odzw-item">
+                  <label>
+                    <input type="checkbox" name="items[{$odzw_item.id|intval}]" value="1"{if isset($odzw_selected[$odzw_item.id])} checked{/if}>
+                    <span>{$odzw_item.name|escape:'html':'UTF-8'}</span>
+                  </label>
+                  <label class="odzw-quantity">Množstvo
+                    <input class="form-control" type="number" inputmode="numeric" min="1" max="{$odzw_item.quantity|intval}" name="quantities[{$odzw_item.id|intval}]" value="{if isset($odzw_quantities[$odzw_item.id])}{$odzw_quantities[$odzw_item.id]|intval}{else}{$odzw_item.quantity|intval}{/if}">
+                  </label>
+                </div>
+              {/foreach}
+            </div>
           {/if}
-          {if !$odzw_account && $odzw_items}
-            <label class="odzw-manual-choice"><input type="checkbox" name="manual_entry" value="1"{if $odzw_manual} checked{/if}> Namiesto výberu položiek použijem ručný opis</label>
+
+          {if $odzw_allow_manual}
+            <div class="odzw-manual-entry">
+              {if !$odzw_account && $odzw_items}
+                <label class="odzw-manual-choice"><input type="checkbox" name="manual_entry" value="1"{if $odzw_manual} checked{/if}> Položky vyplním ručne</label>
+              {/if}
+              <label for="odzw-manual-items">Položky a množstvo (ručne)</label>
+              <textarea id="odzw-manual-items" class="form-control" name="manual_items" rows="4" maxlength="4000" aria-describedby="odzw-manual-help">{$odzw_manual_items|escape:'html':'UTF-8'}</textarea>
+              <p class="odzw-hint" id="odzw-manual-help">Pri odstúpení od celej objednávky stačí napísať „Celá objednávka“.{if $odzw_allow_unmatched && !$odzw_items} Ak nepoznáte ID ani referenciu, do opisu pridajte napríklad číslo faktúry alebo dátum nákupu.{/if}</p>
+            </div>
           {/if}
-          <label for="odzw-manual-items">Položky a množstvo</label>
-          <textarea id="odzw-manual-items" class="form-control" name="manual_items" rows="4" maxlength="4000" aria-describedby="odzw-manual-help">{$odzw_manual_items|escape:'html':'UTF-8'}</textarea>
-          <p class="odzw-hint" id="odzw-manual-help">Pri odstúpení od celej objednávky stačí napísať „Celá objednávka“.</p>
         </fieldset>
       {/if}
 

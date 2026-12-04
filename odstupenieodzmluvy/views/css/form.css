@@ -90,28 +90,14 @@ fieldset.odzw-section > legend {
     font-weight: 700;
 }
 
-.odzw-load, .odzw-verify, .odzw-manual-link {
+.odzw-manual-link, .odzw-item-instructions {
     margin-top: 0.8rem;
 }
 
-.odzw-verify summary {
-    cursor: pointer;
-    font-weight: 700;
-}
-
-.odzw-verify p {
-    margin-top: 0.6rem;
-}
-
-.odzw-method {
+.odzw-manual-entry {
     margin-top: 1rem;
     padding-top: 0.8rem;
     border-top: 1px solid #dce5e1;
-}
-
-.odzw-method h3 {
-    margin-bottom: 0.65rem;
-    font-size: 1rem;
 }
 
 .odzw-code, .odzw-item {

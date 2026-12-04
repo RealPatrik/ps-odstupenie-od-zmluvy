@@ -38,24 +38,37 @@ class WithdrawalCases
             admin_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
             admin_next DATETIME DEFAULT NULL,
             admin_lease CHAR(32) DEFAULT NULL,
+            admin_sent_recipients MEDIUMTEXT NULL,
             PRIMARY KEY (id_withdrawal),
             UNIQUE KEY unique_request (request_key),
             KEY by_shop (id_shop, id_withdrawal),
             KEY customer_queue (customer_state, customer_next),
             KEY admin_queue (admin_state, admin_next)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4') && self::ensureOrderDetailsColumn();
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')
+            && self::ensureOrderDetailsColumn()
+            && self::ensureAdminSentRecipientsColumn();
     }
 
     public static function ensureOrderDetailsColumn()
     {
+        return self::ensureColumn('order_details', 'VARCHAR(500) DEFAULT NULL AFTER order_reference');
+    }
+
+    public static function ensureAdminSentRecipientsColumn()
+    {
+        return self::ensureColumn('admin_sent_recipients', 'MEDIUMTEXT NULL AFTER admin_lease');
+    }
+
+    private static function ensureColumn($column, $definition)
+    {
         $db = Db::getInstance();
         $table = _DB_PREFIX_ . self::TABLE;
-        $columns = $db->executeS('SHOW COLUMNS FROM `' . $table . '` LIKE "order_details"', true, false);
+        $columns = $db->executeS('SHOW COLUMNS FROM `' . $table . '` WHERE Field = "' . $column . '"', true, false);
         if ($columns === false) {
             return false;
         }
 
-        return $columns || $db->execute('ALTER TABLE `' . $table . '` ADD COLUMN order_details VARCHAR(500) DEFAULT NULL AFTER order_reference');
+        return $columns || $db->execute('ALTER TABLE `' . $table . '` ADD COLUMN `' . $column . '` ' . $definition);
     }
 
     public static function create(array $data)

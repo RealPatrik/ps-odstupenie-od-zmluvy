@@ -14,7 +14,6 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
     private $shopId;
     private $orderId = 0;
     private $orderNumber = '';
-    private $orderDetails = '';
     private $firstName = '';
     private $lastName = '';
     private $email = '';
@@ -56,7 +55,6 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
         $this->lastName = $this->input('last_name', $this->isAccountForm ? (string) $customer->lastname : '');
         $this->email = $this->input('email', $this->isAccountForm ? (string) $customer->email : '');
         $this->orderNumber = $this->input('order_number');
-        $this->orderDetails = $this->allowUnmatched ? $this->input('order_details') : '';
         $this->orderId = $this->parseOrderId($this->isAccountForm ? $this->input('id_order') : $this->orderNumber);
         $this->manualItems = $this->input('manual_items');
         $this->manual = $this->input('manual_entry') === '1';
@@ -138,7 +136,6 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
             'odzw_days' => Odstupenieodzmluvy::days($this->shopId),
             'odzw_order_id' => $this->orderId,
             'odzw_order_number' => $this->orderNumber,
-            'odzw_order_details' => $this->orderDetails,
             'odzw_allow_unmatched' => $this->allowUnmatched,
             'odzw_first_name' => $this->firstName,
             'odzw_last_name' => $this->lastName,
@@ -149,7 +146,6 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
             'odzw_manual_items' => $this->manualItems,
             'odzw_allow_manual' => !$this->isAccountForm || ($this->order && !$this->items),
             'odzw_manual' => !$this->items || $this->manual,
-            'odzw_errors' => $this->errors,
             'odzw_notice' => $this->notice,
             'odzw_receipt' => $this->receipt,
             'odzw_token' => $this->csrf,
@@ -333,7 +329,6 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
                 'id_order' => $orderId,
                 'request_key' => $key,
                 'order_reference' => $reference,
-                'order_details' => $this->orderDetails !== '' ? $this->orderDetails : null,
                 'first_name' => $this->firstName,
                 'last_name' => $this->lastName,
                 'email' => $this->email,
@@ -362,16 +357,14 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
 
     private function hasGuestOrderIdentification()
     {
-        if (Tools::strlen($this->orderNumber) > 120 || Tools::strlen($this->orderDetails) > 500) {
-            $this->errors[] = 'Identifikátor môže mať najviac 120 znakov a doplňujúce údaje najviac 500 znakov.';
+        if (Tools::strlen($this->orderNumber) > 120) {
+            $this->errors[] = 'Identifikátor objednávky môže mať najviac 120 znakov.';
 
             return false;
         }
 
-        if ($this->orderNumber === '' && $this->orderDetails === '') {
-            $this->errors[] = $this->allowUnmatched
-                ? 'Uveďte ID, referenciu alebo údaje, podľa ktorých obchod objednávku nájde.'
-                : 'Uveďte ID alebo referenciu objednávky.';
+        if (!$this->allowUnmatched && $this->orderNumber === '') {
+            $this->errors[] = 'Uveďte ID alebo referenciu objednávky.';
 
             return false;
         }

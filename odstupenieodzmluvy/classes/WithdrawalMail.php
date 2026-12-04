@@ -8,6 +8,30 @@ class WithdrawalMail
 {
     const MAX_ATTEMPTS = 5;
 
+    public static function parseNotificationRecipients($value): ?array
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $recipients = [];
+        foreach (explode(',', $value) as $entry) {
+            $address = trim($entry);
+            if ($address === '') {
+                continue;
+            }
+            if (!Validate::isEmail($address)) {
+                return null;
+            }
+            $key = strtolower($address);
+            if (!isset($recipients[$key])) {
+                $recipients[$key] = $address;
+            }
+        }
+
+        return array_values($recipients);
+    }
+
     public static function send($shopId, $langId, $template, $subject, array $values, $to)
     {
         if (!Validate::isEmail($to)
@@ -70,14 +94,10 @@ class WithdrawalMail
         $case = WithdrawalCases::get($id);
         $shopId = (int) $case['id_shop'];
         $number = WithdrawalCases::reference($case['id_withdrawal']);
-        $subject = $role === 'customer' ? 'Potvrdenie odstúpenia od zmluvy ' : 'Nové odstúpenie od zmluvy ';
-        $to = $role === 'customer' ? $case['email'] : (
-            Configuration::get(Odstupenieodzmluvy::CONFIG_EMAIL, null, null, $shopId)
-            ?: Configuration::get('PS_SHOP_EMAIL', null, null, $shopId)
-        );
+        $subject = ($role === 'customer' ? 'Potvrdenie odstúpenia od zmluvy ' : 'Nové odstúpenie od zmluvy ') . $number;
         $instructions = $role === 'customer' ? Configuration::get(Odstupenieodzmluvy::CONFIG_INSTRUCTIONS, null, null, $shopId) : '';
         $orderDetails = (string) ($case['order_details'] ?? '');
-        $sent = self::send($shopId, (int) $case['id_lang'], 'odzw_' . $role, $subject . $number, [
+        $values = [
             '{number}' => $number,
             '{submitted_at}' => WithdrawalCases::dateLabel($case['created_at'], $shopId),
             '{first_name}' => $case['first_name'],
@@ -88,18 +108,65 @@ class WithdrawalMail
             '{withdrawal_content}' => $case['content'],
             '{instructions}' => (string) $instructions,
             '{shop}' => (string) Configuration::get('PS_SHOP_NAME', null, null, $shopId),
-        ], $to);
+        ];
+        $claim = 'id_withdrawal = ' . (int) $id . ' AND ' . $role . '_lease = "' . $lease . '"';
+        $sent = $role === 'customer'
+            ? self::send($shopId, (int) $case['id_lang'], 'odzw_customer', $subject, $values, $case['email'])
+            : self::sendAdminNotifications($case, $subject, $values, $claim);
 
-        $db->update(WithdrawalCases::TABLE, [
+        $delivery = [
             $role . '_state' => $sent ? 'sent' : 'failed',
             $role . '_attempts' => (int) $case[$role . '_attempts'] + 1,
             $role . '_next' => $sent ? null : gmdate('Y-m-d H:i:s', time() + 300),
             $role . '_lease' => null,
-        ], 'id_withdrawal = ' . (int) $id . ' AND ' . $role . '_lease = "' . $lease . '"', 0, true, false);
+        ];
+        if ($role === 'admin' && $sent) {
+            $delivery['admin_sent_recipients'] = null;
+        }
+        $db->update(WithdrawalCases::TABLE, $delivery, $claim, 0, true, false);
 
         if (!$sent) {
             PrestaShopLogger::addLog('Odstúpenie od zmluvy: PrestaShop neprijal e-mail (' . $role . ', ' . $number . ').', 3);
         }
+    }
+
+    private static function sendAdminNotifications(array $case, $subject, array $values, $claim): bool
+    {
+        $shopId = (int) $case['id_shop'];
+        $langId = (int) $case['id_lang'];
+        $addresses = self::parseNotificationRecipients((string) Configuration::get(Odstupenieodzmluvy::CONFIG_EMAIL, null, null, $shopId));
+        if ($addresses === []) {
+            $addresses = self::parseNotificationRecipients((string) Configuration::get('PS_SHOP_EMAIL', null, null, $shopId));
+        }
+        if (!$addresses) {
+            return false;
+        }
+
+        $db = Db::getInstance();
+        $completed = array_fill_keys(array_filter(explode(',', (string) ($case['admin_sent_recipients'] ?? ''))), true);
+        $sent = true;
+        foreach ($addresses as $address) {
+            $key = hash('sha256', strtolower($address));
+            if (isset($completed[$key])) {
+                continue;
+            }
+            if (!self::send($shopId, $langId, 'odzw_admin', $subject, $values, $address)) {
+                $sent = false;
+                continue;
+            }
+
+            // Record each accepted recipient before attempting the next address.
+            $completed[$key] = true;
+            $recorded = $db->update(WithdrawalCases::TABLE, [
+                'admin_sent_recipients' => pSQL(implode(',', array_keys($completed))),
+                'admin_next' => gmdate('Y-m-d H:i:s', time() + 900),
+            ], $claim, 0, false, false);
+            if (!$recorded || $db->Affected_Rows() !== 1) {
+                return false;
+            }
+        }
+
+        return $sent;
     }
 
     public static function retry($id, $recipient)
