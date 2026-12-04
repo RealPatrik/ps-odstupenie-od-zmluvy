@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="sk">
+<head><meta charset="UTF-8"><title>Potvrdenie odstúpenia od zmluvy</title></head>
+<body>
+  <h1>Potvrdenie o prijatí oznámenia o odstúpení od zmluvy</h1>
+  <p>{shop} potvrdzuje prijatie vášho oznámenia.</p>
+  <dl>
+    <dt>Číslo podania</dt><dd>{number}</dd>
+    <dt>Dátum a čas odoslania oznámenia</dt><dd>{submitted_at}</dd>
+    <dt>Zákazník</dt><dd>{first_name} {last_name}</dd>
+    <dt>Objednávka</dt><dd>{order_reference}</dd>
+    <dt>E-mail</dt><dd>{email}</dd>
+  </dl>
+  <h2>Obsah oznámenia</h2>
+  <p>Odstupujem od zmluvy v rozsahu uvedenom nižšie.</p>
+  <p style="white-space:pre-wrap">{withdrawal_content}</p>
+  <p style="white-space:pre-wrap">{instructions}</p>
+</body>
+</html>

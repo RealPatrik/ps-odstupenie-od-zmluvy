@@ -1,0 +1,12 @@
+Nové odstúpenie od zmluvy
+
+Číslo podania: {plain_number}
+Dátum a čas odoslania oznámenia: {plain_submitted_at}
+Zákazník: {plain_first_name} {plain_last_name}
+Objednávka: {plain_order_reference}
+E-mail: {plain_email}
+
+Položky
+{plain_withdrawal_content}
+
+Podanie nájdete v administrácii PrestaShopu v časti Objednávky → Odstúpenia od zmluvy.

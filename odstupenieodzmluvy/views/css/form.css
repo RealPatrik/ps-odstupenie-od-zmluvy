@@ -1,0 +1,161 @@
+.odzw {
+    max-width: 760px;
+    margin: 0 auto;
+    color: #20302d;
+}
+
+.odzw-section {
+    min-width: 0;
+    margin: 0 0 1.25rem;
+    padding: 1.15rem 1.25rem 1.25rem;
+    border: 1px solid #dce5e1;
+    border-radius: 0.6rem;
+    background: #fff;
+}
+
+fieldset.odzw-section > legend {
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 0 0.4rem;
+    color: #20302d;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.odzw-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem 1rem;
+}
+
+.odzw-full {
+    grid-column: 1 / -1;
+}
+
+.odzw .form-control {
+    margin-top: 0.3rem;
+}
+
+.odzw-hint, .odzw small {
+    color: #4a6059;
+}
+
+.odzw-orders {
+    display: grid;
+    gap: 0.5rem;
+    max-height: 19rem;
+    overflow-y: auto;
+    padding: 0.15rem;
+}
+
+.odzw-order {
+    --order-color: #667776;
+    --order-bg: #f3f6f5;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid #dde5e2;
+    border-inline-start: 4px solid var(--order-color);
+    border-radius: 0.35rem;
+    background: var(--order-bg);
+    cursor: pointer;
+}
+
+.odzw-order--active {
+    --order-color: #176444;
+    --order-bg: #edf7f0;
+}
+
+.odzw-order--expired {
+    --order-color: #9c3d32;
+    --order-bg: #fff1ee;
+}
+
+.odzw-order:focus-within {
+    outline: 2px solid #235f89;
+    outline-offset: -2px;
+}
+
+.odzw-order small {
+    display: block;
+}
+
+.odzw-deadline {
+    color: var(--order-color);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.odzw-load, .odzw-verify, .odzw-manual-link {
+    margin-top: 0.8rem;
+}
+
+.odzw-verify summary {
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.odzw-verify p {
+    margin-top: 0.6rem;
+}
+
+.odzw-code, .odzw-item {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+    margin-top: 0.8rem;
+}
+
+.odzw-code label, .odzw-item label {
+    margin-bottom: 0;
+}
+
+.odzw-item {
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.55rem 0 0.7rem;
+    border-bottom: 1px solid #dce5e1;
+}
+
+.odzw-item label:first-child {
+    display: flex;
+    flex: 1 1 15rem;
+    align-items: baseline;
+    gap: 0.55rem;
+}
+
+.odzw-quantity {
+    max-width: 6rem;
+    font-size: 0.85rem;
+}
+
+.odzw-manual-choice {
+    display: block;
+}
+
+.odzw-receipt {
+    border-inline-start: 4px solid #176444;
+}
+
+@media (max-width: 560px) {
+    .odzw-section {
+        padding: 0.85rem;
+    }
+
+    .odzw-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .odzw-order {
+        grid-template-columns: auto 1fr;
+    }
+
+    .odzw-deadline {
+        grid-column: 2;
+    }
+}

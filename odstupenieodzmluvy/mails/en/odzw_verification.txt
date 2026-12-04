@@ -1,0 +1,3 @@
+Váš kód na načítanie položiek objednávky je {plain_code}.
+
+Kód platí 10 minút. Ak ste oň nepožiadali, správu môžete ignorovať.

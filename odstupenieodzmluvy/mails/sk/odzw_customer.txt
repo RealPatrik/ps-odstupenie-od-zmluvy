@@ -1,0 +1,15 @@
+Potvrdenie o prijatí oznámenia o odstúpení od zmluvy
+
+{plain_shop} potvrdzuje prijatie vášho oznámenia.
+
+Číslo podania: {plain_number}
+Dátum a čas odoslania oznámenia: {plain_submitted_at}
+Zákazník: {plain_first_name} {plain_last_name}
+Objednávka: {plain_order_reference}
+E-mail: {plain_email}
+
+Obsah oznámenia
+Odstupujem od zmluvy v rozsahu uvedenom nižšie.
+{plain_withdrawal_content}
+
+{plain_instructions}
