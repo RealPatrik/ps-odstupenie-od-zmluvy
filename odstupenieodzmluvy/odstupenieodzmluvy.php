@@ -15,17 +15,22 @@ class Odstupenieodzmluvy extends Module
     const CONFIG_EMAIL = 'ODZ_NOTIFICATION_EMAIL';
     const CONFIG_INSTRUCTIONS = 'ODZ_RETURN_INSTRUCTIONS';
     const CONFIG_GUEST_METHODS = 'ODZ_GUEST_METHODS';
+    const CONFIG_GUEST_SUBMISSION = 'ODZ_GUEST_SUBMISSION';
     const GUEST_METHODS = [
         'email' => 'Jednorazový kód zaslaný e-mailom',
         'postcode' => 'PSČ z dodacej alebo fakturačnej adresy',
-        'basic' => 'Bez dodatočného overenia (iba ID objednávky a zhodný e-mail)',
+        'basic' => 'Bez dodatočného overenia (iba identifikátor objednávky a zhodný e-mail)',
+    ];
+    const GUEST_SUBMISSIONS = [
+        'allow' => 'Prijať aj podanie bez zhody s objednávkou',
+        'strict' => 'Vyžadovať zhodu objednávky a e-mailu',
     ];
 
     public function __construct()
     {
         $this->name = 'odstupenieodzmluvy';
         $this->tab = 'front_office_features';
-        $this->version = '0.1.1';
+        $this->version = '0.1.2';
         $this->author = 'Odstúpenie od zmluvy';
         $this->bootstrap = true;
         $this->need_instance = 0;
@@ -65,12 +70,18 @@ class Odstupenieodzmluvy extends Module
         return (int) Configuration::get(self::CONFIG_DAYS, null, null, $shopId) ?: 14;
     }
 
-    public static function guestMethods($shopId)
+    public static function guestMethod($shopId)
     {
         $stored = Configuration::get(self::CONFIG_GUEST_METHODS, null, null, $shopId);
-        $enabled = $stored === false ? ['email'] : explode(',', (string) $stored);
+        // v0.1.1 stored a comma-separated list. Prefer the strongest method that was selected.
+        $enabled = array_intersect(array_keys(self::GUEST_METHODS), explode(',', (string) $stored));
 
-        return array_intersect_key(self::GUEST_METHODS, array_flip($enabled));
+        return reset($enabled) ?: 'email';
+    }
+
+    public static function allowsUnmatchedSubmission($shopId)
+    {
+        return Configuration::get(self::CONFIG_GUEST_SUBMISSION, null, null, $shopId) !== 'strict';
     }
 
     public function getContent()
@@ -82,15 +93,13 @@ class Odstupenieodzmluvy extends Module
             ]);
             $email = Tools::getValue(self::CONFIG_EMAIL, '');
             $instructions = Tools::getValue(self::CONFIG_INSTRUCTIONS, '');
-            $enabled = [];
-            foreach (self::GUEST_METHODS as $method => $label) {
-                if (isset($_POST[self::CONFIG_GUEST_METHODS . '_' . $method])
-                    && $_POST[self::CONFIG_GUEST_METHODS . '_' . $method] === '1') {
-                    $enabled[] = $method;
-                }
-            }
+            $method = Tools::getValue(self::CONFIG_GUEST_METHODS);
+            $submission = Tools::getValue(self::CONFIG_GUEST_SUBMISSION);
             if (Shop::isFeatureActive() && Shop::getContext() !== Shop::CONTEXT_SHOP) {
                 $message = $this->displayError('Pre uloženie nastavení vyberte v administrácii konkrétny obchod.');
+            } elseif (!is_string($method) || !isset(self::GUEST_METHODS[$method])
+                || !is_string($submission) || !isset(self::GUEST_SUBMISSIONS[$submission])) {
+                $message = $this->displayError('Vyberte jednu metódu načítania položiek a jedno pravidlo prijatia podania.');
             } elseif (!$days || !is_string($email) || !is_string($instructions)
                 || (trim($email) !== '' && !Validate::isEmail(trim($email)))
                 || Tools::strlen($instructions) > 4000) {
@@ -98,7 +107,8 @@ class Odstupenieodzmluvy extends Module
             } elseif (Configuration::updateValue(self::CONFIG_DAYS, $days)
                 && Configuration::updateValue(self::CONFIG_EMAIL, trim($email))
                 && Configuration::updateValue(self::CONFIG_INSTRUCTIONS, trim($instructions))
-                && Configuration::updateValue(self::CONFIG_GUEST_METHODS, implode(',', $enabled))) {
+                && Configuration::updateValue(self::CONFIG_GUEST_METHODS, $method)
+                && Configuration::updateValue(self::CONFIG_GUEST_SUBMISSION, $submission)) {
                 $message = $this->displayConfirmation('Nastavenia boli uložené.');
             } else {
                 $message = $this->displayError('Nastavenia sa nepodarilo uložiť.');
@@ -118,13 +128,9 @@ class Odstupenieodzmluvy extends Module
             self::CONFIG_DAYS => self::days($shopId),
             self::CONFIG_EMAIL => Configuration::get(self::CONFIG_EMAIL),
             self::CONFIG_INSTRUCTIONS => Configuration::get(self::CONFIG_INSTRUCTIONS),
+            self::CONFIG_GUEST_METHODS => self::guestMethod($shopId),
+            self::CONFIG_GUEST_SUBMISSION => self::allowsUnmatchedSubmission($shopId) ? 'allow' : 'strict',
         ];
-        $enabled = self::guestMethods($shopId);
-        $methodOptions = [];
-        foreach (self::GUEST_METHODS as $method => $label) {
-            $helper->fields_value[self::CONFIG_GUEST_METHODS . '_' . $method] = isset($enabled[$method]);
-            $methodOptions[] = ['id' => $method, 'label' => $label, 'val' => '1'];
-        }
 
         return $message . $helper->generateForm([['form' => [
             'legend' => ['title' => 'Nastavenia odstúpenia od zmluvy', 'icon' => 'icon-cogs'],
@@ -136,12 +142,25 @@ class Odstupenieodzmluvy extends Module
                     'desc' => 'Prázdne pole použije kontaktný e-mail obchodu. Odosielateľ sa riadi nastaveniami pošty PrestaShopu.'],
                 ['type' => 'textarea', 'label' => 'Pokyny na vrátenie tovaru', 'name' => self::CONFIG_INSTRUCTIONS,
                     'rows' => 4, 'desc' => 'Voliteľný text, napríklad adresa na vrátenie tovaru. Pridáva sa do potvrdenia zákazníkovi.'],
-                ['type' => 'checkbox', 'label' => 'Načítanie položiek pre neprihlásených zákazníkov', 'name' => self::CONFIG_GUEST_METHODS,
-                    'values' => ['query' => $methodOptions, 'id' => 'id', 'name' => 'label'],
-                    'desc' => 'Hosť si môže vybrať z povolených možností. Pri každej sa kontroluje e-mail objednávky. Možnosť bez kódu a PSČ poskytuje najslabšiu ochranu. Ak vypnete všetky možnosti, hosť môže položky zadať ručne.'],
+                ['type' => 'radio', 'label' => 'Spôsob načítania položiek pre hosťa', 'name' => self::CONFIG_GUEST_METHODS,
+                    'values' => $this->radioOptions(self::CONFIG_GUEST_METHODS, self::GUEST_METHODS),
+                    'desc' => 'Hosť použije vybranú metódu. Pri každej sa kontroluje zhodný e-mail objednávky.'],
+                ['type' => 'radio', 'label' => 'Prijatie podania od hosťa', 'name' => self::CONFIG_GUEST_SUBMISSION,
+                    'values' => $this->radioOptions(self::CONFIG_GUEST_SUBMISSION, self::GUEST_SUBMISSIONS),
+                    'desc' => 'Pri povolenej nezhode hosť opíše položky ručne a objednávku môže opísať aj bez jej čísla. Pri povinnej zhode musí ID alebo referencia patriť k zadanému e-mailu.'],
             ],
             'submit' => ['title' => 'Uložiť nastavenia'],
         ]]]);
+    }
+
+    private function radioOptions($field, array $choices)
+    {
+        $options = [];
+        foreach ($choices as $value => $label) {
+            $options[] = ['id' => $field . '_' . $value, 'value' => $value, 'label' => $label];
+        }
+
+        return $options;
     }
 
     public function hookDisplayFooter()

@@ -15,7 +15,7 @@
         {foreach $odzw_rows as $row}
           <tr>
             <td><a href="{$row.url|escape:'html':'UTF-8'}">{$row.number|escape:'html':'UTF-8'}</a></td>
-            <td>{$row.order_reference|escape:'html':'UTF-8'}</td>
+            <td>{$row.order_reference|default:'Bez ID alebo referencie'|escape:'html':'UTF-8'}</td>
             <td>{$row.first_name|escape:'html':'UTF-8'} {$row.last_name|escape:'html':'UTF-8'}</td>
             <td>{$row.time|escape:'html':'UTF-8'}</td>
             <td>{$row.status_label|escape:'html':'UTF-8'}</td>

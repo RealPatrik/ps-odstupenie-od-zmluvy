@@ -76,12 +76,14 @@ class WithdrawalMail
             ?: Configuration::get('PS_SHOP_EMAIL', null, null, $shopId)
         );
         $instructions = $role === 'customer' ? Configuration::get(Odstupenieodzmluvy::CONFIG_INSTRUCTIONS, null, null, $shopId) : '';
+        $orderDetails = (string) ($case['order_details'] ?? '');
         $sent = self::send($shopId, (int) $case['id_lang'], 'odzw_' . $role, $subject . $number, [
             '{number}' => $number,
             '{submitted_at}' => WithdrawalCases::dateLabel($case['created_at'], $shopId),
             '{first_name}' => $case['first_name'],
             '{last_name}' => $case['last_name'],
-            '{order_reference}' => $case['order_reference'],
+            '{order_reference}' => $case['order_reference'] !== '' ? $case['order_reference'] : 'Neuvedené',
+            '{order_details}' => $orderDetails !== '' ? "Doplňujúce údaje k objednávke: " . $orderDetails : '',
             '{email}' => $case['email'],
             '{withdrawal_content}' => $case['content'],
             '{instructions}' => (string) $instructions,

@@ -80,12 +80,12 @@
         <fieldset class="odzw-section">
           <legend>Objednávka</legend>
           <label for="odzw-order-number">ID alebo referencia objednávky</label>
-          <input id="odzw-order-number" class="form-control" name="order_number" maxlength="120" value="{$odzw_order_number|escape:'html':'UTF-8'}" required>
-          {if !$odzw_items && $odzw_guest_methods}
+          <input id="odzw-order-number" class="form-control" name="order_number" maxlength="120" value="{$odzw_order_number|escape:'html':'UTF-8'}"{if !$odzw_allow_unmatched} required{/if}>
+          {if !$odzw_items}
             <details class="odzw-verify"{if $odzw_notice || $odzw_errors} open{/if}>
               <summary>Načítať položky z objednávky</summary>
-              <p>Zadajte číselné ID a e-mail použitý pri objednávke. Položky môžete kedykoľvek vyplniť aj ručne.</p>
-              {if isset($odzw_guest_methods.email)}
+              <p>Použite ID alebo referenciu a e-mail z objednávky.</p>
+              {if $odzw_guest_method == 'email'}
                 <div class="odzw-method">
                   <h3>Kód z e-mailu</h3>
                   <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="request_code" formnovalidate>Poslať kód</button>
@@ -96,10 +96,8 @@
                     <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="verify_code" formnovalidate>Overiť kód a načítať</button>
                   </div>
                 </div>
-              {/if}
-              {if isset($odzw_guest_methods.postcode)}
+              {elseif $odzw_guest_method == 'postcode'}
                 <div class="odzw-method">
-                  <h3>PSČ z objednávky</h3>
                   <div class="odzw-code">
                     <label for="odzw-postcode">PSČ z dodacej alebo fakturačnej adresy
                       <input id="odzw-postcode" class="form-control" name="order_postcode" autocomplete="postal-code" maxlength="32">
@@ -107,14 +105,21 @@
                     <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="verify_postcode" formnovalidate>Overiť PSČ a načítať</button>
                   </div>
                 </div>
-              {/if}
-              {if isset($odzw_guest_methods.basic)}
+              {elseif $odzw_guest_method == 'basic'}
                 <div class="odzw-method">
-                  <h3>Bez kódu a PSČ</h3>
-                  <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="lookup_basic" formnovalidate>Načítať podľa ID a e-mailu</button>
+                  <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="lookup_basic" formnovalidate>Načítať položky</button>
                 </div>
               {/if}
             </details>
+          {/if}
+          {if $odzw_allow_unmatched && !$odzw_items}
+            <div class="odzw-verify">
+              <label for="odzw-order-details">Doplňujúce údaje k objednávke</label>
+              <textarea id="odzw-order-details" class="form-control" name="order_details" rows="3" maxlength="500" aria-describedby="odzw-order-details-help">{$odzw_order_details|escape:'html':'UTF-8'}</textarea>
+              <p class="odzw-hint" id="odzw-order-details-help">Ak nepoznáte číslo objednávky, uveďte napríklad číslo faktúry alebo približný dátum nákupu a názov tovaru.</p>
+            </div>
+          {elseif $odzw_order_details}
+            <input type="hidden" name="order_details" value="{$odzw_order_details|escape:'html':'UTF-8'}">
           {/if}
         </fieldset>
       {/if}
@@ -143,6 +148,9 @@
       {if $odzw_allow_manual}
         <fieldset class="odzw-section">
           <legend>Ručné vyplnenie položiek</legend>
+          {if !$odzw_account && !$odzw_items && $odzw_allow_unmatched}
+            <p class="odzw-hint">Odstúpenie môžete podať aj vtedy, keď sa položky nepodarí načítať.</p>
+          {/if}
           {if !$odzw_account && $odzw_items}
             <label class="odzw-manual-choice"><input type="checkbox" name="manual_entry" value="1"{if $odzw_manual} checked{/if}> Namiesto výberu položiek použijem ručný opis</label>
           {/if}

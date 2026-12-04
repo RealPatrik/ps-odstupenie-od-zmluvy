@@ -7,8 +7,12 @@
     <dt>Objednávka</dt>
     <dd>
       {if $odzw_order_url}<a href="{$odzw_order_url|escape:'html':'UTF-8'}">{$odzw_case.order_reference|escape:'html':'UTF-8'}</a>
-      {else}{$odzw_case.order_reference|escape:'html':'UTF-8'} (ručne zadané){/if}
+      {else}{$odzw_case.order_reference|default:'Bez ID alebo referencie'|escape:'html':'UTF-8'} (bez priradenia k objednávke){/if}
     </dd>
+    {if $odzw_case.order_details}
+      <dt>Doplňujúce údaje k objednávke</dt>
+      <dd style="white-space:pre-wrap;overflow-wrap:anywhere">{$odzw_case.order_details|escape:'html':'UTF-8'}</dd>
+    {/if}
     <dt>Prijaté</dt><dd>{$odzw_case.time|escape:'html':'UTF-8'}</dd>
     <dt>Položky</dt><dd style="white-space:pre-wrap;overflow-wrap:anywhere">{$odzw_case.content|escape:'html':'UTF-8'}</dd>
     <dt>Stav</dt><dd>{$odzw_case.status_label|escape:'html':'UTF-8'}</dd>

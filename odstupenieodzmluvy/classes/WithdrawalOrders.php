@@ -57,6 +57,26 @@ class WithdrawalOrders
         return $order;
     }
 
+    public static function matchingReferenceIds($reference, $email, $shopId)
+    {
+        $rows = Db::getInstance()->executeS(
+            'SELECT o.id_order, o.reference, c.email FROM `' . _DB_PREFIX_ . 'orders` o
+             INNER JOIN `' . _DB_PREFIX_ . 'customer` c ON c.id_customer = o.id_customer
+             WHERE o.id_shop = ' . (int) $shopId . '
+               AND o.reference = "' . pSQL($reference) . '" AND c.email = "' . pSQL($email) . '"',
+            true,
+            false
+        );
+        $ids = [];
+        foreach ($rows ?: [] as $row) {
+            if (strcasecmp($reference, $row['reference']) === 0 && strcasecmp($email, trim($row['email'])) === 0) {
+                $ids[] = (int) $row['id_order'];
+            }
+        }
+
+        return $ids;
+    }
+
     public static function matchesEmail(Order $order, $email)
     {
         $address = self::customerEmail($order);

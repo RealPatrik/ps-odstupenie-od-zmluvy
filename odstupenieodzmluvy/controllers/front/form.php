@@ -14,6 +14,7 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
     private $shopId;
     private $orderId = 0;
     private $orderNumber = '';
+    private $orderDetails = '';
     private $firstName = '';
     private $lastName = '';
     private $email = '';
@@ -25,7 +26,9 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
     private $manual = false;
     private $notice = '';
     private $receipt;
-    private $guestMethods = [];
+    private $guestMethod;
+    private $guestOrderIds;
+    private $allowUnmatched = false;
     private $itemGrant = '';
 
     public function init()
@@ -35,7 +38,8 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
         $this->shopId = (int) $this->context->shop->id;
         $this->isAccountForm = $this->context->customer->isLogged() && $this->input('manual') !== '1';
         if (!$this->isAccountForm) {
-            $this->guestMethods = Odstupenieodzmluvy::guestMethods($this->shopId);
+            $this->guestMethod = Odstupenieodzmluvy::guestMethod($this->shopId);
+            $this->allowUnmatched = Odstupenieodzmluvy::allowsUnmatchedSubmission($this->shopId);
             $grant = $_POST['item_grant'] ?? '';
             $this->itemGrant = is_string($grant) ? $grant : '';
         }
@@ -52,6 +56,7 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
         $this->lastName = $this->input('last_name', $this->isAccountForm ? (string) $customer->lastname : '');
         $this->email = $this->input('email', $this->isAccountForm ? (string) $customer->email : '');
         $this->orderNumber = $this->input('order_number');
+        $this->orderDetails = $this->allowUnmatched ? $this->input('order_details') : '';
         $this->orderId = $this->parseOrderId($this->isAccountForm ? $this->input('id_order') : $this->orderNumber);
         $this->manualItems = $this->input('manual_items');
         $this->manual = $this->input('manual_entry') === '1';
@@ -91,7 +96,7 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
         ];
         if (!$this->isAccountForm && isset($lookupActions[$action])) {
             $method = $lookupActions[$action];
-            if (!isset($this->guestMethods[$method])) {
+            if ($method !== $this->guestMethod) {
                 $this->errors[] = 'Táto možnosť načítania položiek nie je dostupná. Položky môžete vyplniť ručne.';
             } elseif ($action === 'request_code') {
                 $this->requestCode();
@@ -133,6 +138,8 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
             'odzw_days' => Odstupenieodzmluvy::days($this->shopId),
             'odzw_order_id' => $this->orderId,
             'odzw_order_number' => $this->orderNumber,
+            'odzw_order_details' => $this->orderDetails,
+            'odzw_allow_unmatched' => $this->allowUnmatched,
             'odzw_first_name' => $this->firstName,
             'odzw_last_name' => $this->lastName,
             'odzw_email' => $this->email,
@@ -147,7 +154,7 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
             'odzw_receipt' => $this->receipt,
             'odzw_token' => $this->csrf,
             'odzw_request_key' => $this->requestKey,
-            'odzw_guest_methods' => $this->guestMethods,
+            'odzw_guest_method' => $this->guestMethod,
             'odzw_item_grant' => $this->items ? $this->itemGrant : '',
         ]);
         $this->setTemplate('module:odstupenieodzmluvy/views/templates/front/form.tpl');
@@ -210,15 +217,30 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
         }
     }
 
-    private function guestOrder()
+    private function guestOrderIds()
     {
-        if (!Validate::isEmail($this->email)) {
-            return null;
+        if ($this->guestOrderIds !== null) {
+            return $this->guestOrderIds;
+        }
+
+        $this->guestOrderIds = [];
+        if ($this->orderNumber === '' || Tools::strlen($this->orderNumber) > 120 || !Validate::isEmail($this->email)) {
+            return $this->guestOrderIds;
         }
 
         $order = WithdrawalOrders::inShop($this->orderId, $this->shopId);
+        $this->guestOrderIds = $order && WithdrawalOrders::matchesEmail($order, $this->email)
+            ? [(int) $order->id]
+            : WithdrawalOrders::matchingReferenceIds($this->orderNumber, $this->email, $this->shopId);
 
-        return $order && WithdrawalOrders::matchesEmail($order, $this->email) ? $order : null;
+        return $this->guestOrderIds;
+    }
+
+    private function guestOrder()
+    {
+        $ids = $this->guestOrderIds();
+
+        return count($ids) === 1 ? WithdrawalOrders::inShop($ids[0], $this->shopId) : null;
     }
 
     private function loadItems()
@@ -232,10 +254,15 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
             }
         } else {
             $order = $this->guestOrder();
-            if ($order && (WithdrawalVerification::acceptsItemGrant(
-                $order, $this->email, $this->csrf, $this->itemGrant, $this->guestMethods
-            ) || (isset($this->guestMethods['email']) && WithdrawalVerification::isVerified($order, $this->email, $this->csrf)))) {
-                $this->order = $order;
+            if ($order) {
+                $canLoad = $this->guestMethod === 'email'
+                    ? WithdrawalVerification::isVerified($order, $this->email, $this->csrf)
+                    : WithdrawalVerification::acceptsItemGrant(
+                        $order, $this->email, $this->csrf, $this->itemGrant, $this->guestMethod
+                    );
+                if ($canLoad) {
+                    $this->order = $order;
+                }
             }
         }
 
@@ -262,12 +289,13 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
         }
 
         $order = $this->order;
-        $reference = $order ? '#' . (int) $order->id . ' · ' . $order->reference : $this->orderNumber;
-        if ($reference === '' || Tools::strlen($reference) > 120 || ($this->isAccountForm && !$order)) {
-            $this->errors[] = $this->isAccountForm
-                ? 'Vyberte objednávku zo svojho účtu.'
-                : 'Uveďte ID objednávky alebo iný identifikátor objednávky, napríklad jej referenciu.';
+        if ($this->isAccountForm && !$order) {
+            $this->errors[] = 'Vyberte objednávku zo svojho účtu.';
 
+            return;
+        }
+
+        if (!$this->isAccountForm && !$this->hasGuestOrderIdentification()) {
             return;
         }
 
@@ -276,19 +304,36 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
             return;
         }
 
-        if (!$this->isAccountForm && !WithdrawalVerification::allowPublicAction($this->shopId, 'submission', 30)) {
-            $this->errors[] = 'Bolo odoslaných priveľa podaní naraz. Skúste to o pár minút alebo kontaktujte obchod e-mailom.';
+        $orderId = $order ? (int) $order->id : null;
+        if (!$this->isAccountForm) {
+            if (!WithdrawalVerification::allowPublicAction($this->shopId, 'submission', 30)) {
+                $this->errors[] = 'Bolo odoslaných priveľa podaní naraz. Skúste to o pár minút alebo kontaktujte obchod e-mailom.';
 
-            return;
+                return;
+            }
+
+            $matchedIds = $this->guestOrderIds();
+            if (!$this->allowUnmatched && !$matchedIds) {
+                $this->errors[] = 'ID ani referencia sa nezhodujú so zadaným e-mailom objednávky. Skontrolujte údaje.';
+
+                return;
+            }
+
+            if (count($matchedIds) === 1) {
+                $orderId = $matchedIds[0];
+            }
         }
+
+        $reference = $order ? '#' . (int) $order->id . ' · ' . $order->reference : $this->orderNumber;
 
         try {
             $case = WithdrawalCases::create([
                 'id_shop' => $this->shopId,
                 'id_lang' => (int) $this->context->language->id,
-                'id_order' => $order ? (int) $order->id : null,
+                'id_order' => $orderId,
                 'request_key' => $key,
                 'order_reference' => $reference,
+                'order_details' => $this->orderDetails !== '' ? $this->orderDetails : null,
                 'first_name' => $this->firstName,
                 'last_name' => $this->lastName,
                 'email' => $this->email,
@@ -313,6 +358,25 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
         }
 
         $this->setReceipt(WithdrawalCases::get((int) $case['id_withdrawal']) ?: $case);
+    }
+
+    private function hasGuestOrderIdentification()
+    {
+        if (Tools::strlen($this->orderNumber) > 120 || Tools::strlen($this->orderDetails) > 500) {
+            $this->errors[] = 'Identifikátor môže mať najviac 120 znakov a doplňujúce údaje najviac 500 znakov.';
+
+            return false;
+        }
+
+        if ($this->orderNumber === '' && $this->orderDetails === '') {
+            $this->errors[] = $this->allowUnmatched
+                ? 'Uveďte ID, referenciu alebo údaje, podľa ktorých obchod objednávku nájde.'
+                : 'Uveďte ID alebo referenciu objednávky.';
+
+            return false;
+        }
+
+        return true;
     }
 
     private function withdrawalContent()

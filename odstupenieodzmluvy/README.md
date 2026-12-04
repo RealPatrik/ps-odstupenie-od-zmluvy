@@ -14,18 +14,27 @@ Samostatný modul pre PrestaShop so slovenským zákazníckym formulárom a evid
 
 - Prihlásený zákazník vidí objednávky svojho účtu v aktuálnom obchode. Položky načíta výber objednávky, prípadne tlačidlo **Načítať položky**.
 - Farebné označenie vychádza z posledného zaznamenaného prechodu objednávky do stavu **Doručené**. Pri chýbajúcom zázname sa zobrazí **Doručenie neevidované**. Označenie je orientačné a dostupnosť podania neobmedzuje.
-- Hosť môže položky opísať ručne aj pri neznámom ID objednávky. Na načítanie položiek musí zadať číselné ID a e-mail použitý pri objednávke a použiť jednu z možností povolených obchodníkom.
+- Hosť môže položky opísať ručne aj pri neznámom ID objednávky. Na načítanie položiek zadá ID alebo referenciu a e-mail použitý pri objednávke. Potom použije metódu nastavenú obchodníkom.
 - Podanie sa uloží pred pokusom o odoslanie správ. Stav **Prijaté poštou** znamená, že odoslanie prijala poštová služba PrestaShopu. Doručenie do schránky závisí od poštovej služby.
 
-## Možnosti načítania položiek hosťom
+## Načítanie položiek pre hosťa
 
-V nastaveniach modulu možno povoliť jednu alebo viac možností. Pri novej inštalácii aj po aktualizácii z v0.1.0 sa predvolene používa iba jednorazový kód zaslaný e-mailom.
+V nastaveniach modulu zvoľte jednu metódu.
 
 - **Kód z e-mailu**. Hosť zadá kód zaslaný na adresu objednávky.
 - **PSČ z objednávky**. Platí uložené PSČ z dodacej alebo fakturačnej adresy. Porovnanie ignoruje medzery a veľkosť písmen. Písmená, číslice, pomlčky a úvodné nuly zostávajú súčasťou porovnania.
-- **Bez kódu a PSČ**. Modul skontroluje zhodu ID a e-mailu. Táto možnosť poskytuje najslabšiu ochranu a musí sa výslovne zapnúť.
+- **Bez dodatočného overenia**. Modul skontroluje zhodu ID alebo referencie a e-mailu.
 
-Ak obchodník vypne všetky možnosti, hosť stále môže podať ručne vyplnené oznámenie. Aktualizácia z v0.1.0 nevyžaduje odinštalovanie modulu.
+Pri novej inštalácii sa použije kód z e-mailu. Z aktualizácie v0.1.1 sa preberie povolená metóda. Ak bolo povolených viac možností, modul vyberie najsilnejšiu z nich v poradí kód z e-mailu, PSČ a zhodný e-mail bez ďalšieho overenia. Ak boli všetky vypnuté, predvolenou metódou bude kód z e-mailu.
+
+## Prijatie podania od hosťa
+
+- **Prijať aj podanie bez zhody s objednávkou** (predvolené). Hosť môže opísať položky ručne. Ak nevie uviesť ID ani referenciu, uvedie napríklad číslo faktúry alebo približný dátum nákupu a názov tovaru. Pri nezhode zostane podanie bez automatického priradenia k objednávke.
+- **Vyžadovať zhodu objednávky a e-mailu**. Podanie sa prijme, keď sa zadaný e-mail zhoduje s e-mailom objednávky identifikovanej ID alebo referenciou. Ručný opis položiek je po splnení tejto podmienky stále možný. Dodatočný kód alebo PSČ slúžia len na načítanie položiek.
+
+Pri oboch pravidlách je potrebný platný e-mail na odoslanie potvrdenia. Položky sa zobrazia iba po úspešnom overení vybranou metódou a pri jednoznačnom určení objednávky. Ak spoločná referencia označuje viac objednávok, na načítanie položiek treba použiť číselné ID.
+
+Aktualizácia zachová existujúce podania a nevyžaduje odinštalovanie modulu.
 
 ## Opakovanie e-mailov po výpadku
 

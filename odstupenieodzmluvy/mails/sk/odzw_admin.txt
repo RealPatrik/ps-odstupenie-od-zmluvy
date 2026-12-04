@@ -4,6 +4,7 @@ Nové odstúpenie od zmluvy
 Dátum a čas odoslania oznámenia: {plain_submitted_at}
 Zákazník: {plain_first_name} {plain_last_name}
 Objednávka: {plain_order_reference}
+{plain_order_details}
 E-mail: {plain_email}
 
 Položky

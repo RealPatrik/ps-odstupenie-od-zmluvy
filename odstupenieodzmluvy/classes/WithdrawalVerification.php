@@ -100,10 +100,10 @@ class WithdrawalVerification
         return $method . ':' . $expires . ':' . self::signItemGrant($order, $email, $csrf, $method, $expires);
     }
 
-    public static function acceptsItemGrant(Order $order, $email, $csrf, $grant, array $enabled)
+    public static function acceptsItemGrant(Order $order, $email, $csrf, $grant, $method)
     {
         if (!preg_match('/\A(postcode|basic):([0-9]{1,10}):([0-9a-f]{64})\z/', $grant, $parts)
-            || !isset($enabled[$parts[1]]) || (int) $parts[2] <= time()) {
+            || $parts[1] !== $method || (int) $parts[2] <= time()) {
             return false;
         }
 
