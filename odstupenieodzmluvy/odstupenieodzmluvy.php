@@ -14,12 +14,18 @@ class Odstupenieodzmluvy extends Module
     const CONFIG_DAYS = 'ODZ_WITHDRAWAL_DAYS';
     const CONFIG_EMAIL = 'ODZ_NOTIFICATION_EMAIL';
     const CONFIG_INSTRUCTIONS = 'ODZ_RETURN_INSTRUCTIONS';
+    const CONFIG_GUEST_METHODS = 'ODZ_GUEST_METHODS';
+    const GUEST_METHODS = [
+        'email' => 'Jednorazový kód zaslaný e-mailom',
+        'postcode' => 'PSČ z dodacej alebo fakturačnej adresy',
+        'basic' => 'Bez dodatočného overenia (iba ID objednávky a zhodný e-mail)',
+    ];
 
     public function __construct()
     {
         $this->name = 'odstupenieodzmluvy';
         $this->tab = 'front_office_features';
-        $this->version = '0.1.0';
+        $this->version = '0.1.1';
         $this->author = 'Odstúpenie od zmluvy';
         $this->bootstrap = true;
         $this->need_instance = 0;
@@ -59,6 +65,14 @@ class Odstupenieodzmluvy extends Module
         return (int) Configuration::get(self::CONFIG_DAYS, null, null, $shopId) ?: 14;
     }
 
+    public static function guestMethods($shopId)
+    {
+        $stored = Configuration::get(self::CONFIG_GUEST_METHODS, null, null, $shopId);
+        $enabled = $stored === false ? ['email'] : explode(',', (string) $stored);
+
+        return array_intersect_key(self::GUEST_METHODS, array_flip($enabled));
+    }
+
     public function getContent()
     {
         $message = '';
@@ -68,6 +82,13 @@ class Odstupenieodzmluvy extends Module
             ]);
             $email = Tools::getValue(self::CONFIG_EMAIL, '');
             $instructions = Tools::getValue(self::CONFIG_INSTRUCTIONS, '');
+            $enabled = [];
+            foreach (self::GUEST_METHODS as $method => $label) {
+                if (isset($_POST[self::CONFIG_GUEST_METHODS . '_' . $method])
+                    && $_POST[self::CONFIG_GUEST_METHODS . '_' . $method] === '1') {
+                    $enabled[] = $method;
+                }
+            }
             if (Shop::isFeatureActive() && Shop::getContext() !== Shop::CONTEXT_SHOP) {
                 $message = $this->displayError('Pre uloženie nastavení vyberte v administrácii konkrétny obchod.');
             } elseif (!$days || !is_string($email) || !is_string($instructions)
@@ -76,7 +97,8 @@ class Odstupenieodzmluvy extends Module
                 $message = $this->displayError('Skontrolujte lehotu (1 až 3650 dní), e-mail a dĺžku pokynov (maximálne 4000 znakov).');
             } elseif (Configuration::updateValue(self::CONFIG_DAYS, $days)
                 && Configuration::updateValue(self::CONFIG_EMAIL, trim($email))
-                && Configuration::updateValue(self::CONFIG_INSTRUCTIONS, trim($instructions))) {
+                && Configuration::updateValue(self::CONFIG_INSTRUCTIONS, trim($instructions))
+                && Configuration::updateValue(self::CONFIG_GUEST_METHODS, implode(',', $enabled))) {
                 $message = $this->displayConfirmation('Nastavenia boli uložené.');
             } else {
                 $message = $this->displayError('Nastavenia sa nepodarilo uložiť.');
@@ -97,6 +119,12 @@ class Odstupenieodzmluvy extends Module
             self::CONFIG_EMAIL => Configuration::get(self::CONFIG_EMAIL),
             self::CONFIG_INSTRUCTIONS => Configuration::get(self::CONFIG_INSTRUCTIONS),
         ];
+        $enabled = self::guestMethods($shopId);
+        $methodOptions = [];
+        foreach (self::GUEST_METHODS as $method => $label) {
+            $helper->fields_value[self::CONFIG_GUEST_METHODS . '_' . $method] = isset($enabled[$method]);
+            $methodOptions[] = ['id' => $method, 'label' => $label, 'val' => '1'];
+        }
 
         return $message . $helper->generateForm([['form' => [
             'legend' => ['title' => 'Nastavenia odstúpenia od zmluvy', 'icon' => 'icon-cogs'],
@@ -108,6 +136,9 @@ class Odstupenieodzmluvy extends Module
                     'desc' => 'Prázdne pole použije kontaktný e-mail obchodu. Odosielateľ sa riadi nastaveniami pošty PrestaShopu.'],
                 ['type' => 'textarea', 'label' => 'Pokyny na vrátenie tovaru', 'name' => self::CONFIG_INSTRUCTIONS,
                     'rows' => 4, 'desc' => 'Voliteľný text, napríklad adresa na vrátenie tovaru. Pridáva sa do potvrdenia zákazníkovi.'],
+                ['type' => 'checkbox', 'label' => 'Načítanie položiek pre neprihlásených zákazníkov', 'name' => self::CONFIG_GUEST_METHODS,
+                    'values' => ['query' => $methodOptions, 'id' => 'id', 'name' => 'label'],
+                    'desc' => 'Hosť si môže vybrať z povolených možností. Pri každej sa kontroluje e-mail objednávky. Možnosť bez kódu a PSČ poskytuje najslabšiu ochranu. Ak vypnete všetky možnosti, hosť môže položky zadať ručne.'],
             ],
             'submit' => ['title' => 'Uložiť nastavenia'],
         ]]]);

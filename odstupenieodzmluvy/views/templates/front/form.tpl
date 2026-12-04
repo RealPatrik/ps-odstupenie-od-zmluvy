@@ -29,6 +29,9 @@
     <form method="post" id="odzw-form" action="{$odzw_action|escape:'html':'UTF-8'}" data-account="{if $odzw_account}1{else}0{/if}">
       <input type="hidden" name="withdrawal_token" value="{$odzw_token|escape:'html':'UTF-8'}">
       <input type="hidden" name="request_key" value="{$odzw_request_key|escape:'html':'UTF-8'}">
+      {if $odzw_item_grant}
+        <input type="hidden" name="item_grant" value="{$odzw_item_grant|escape:'html':'UTF-8'}">
+      {/if}
 
       {if $odzw_account}
         <fieldset class="odzw-section">
@@ -78,17 +81,39 @@
           <legend>Objednávka</legend>
           <label for="odzw-order-number">ID alebo referencia objednávky</label>
           <input id="odzw-order-number" class="form-control" name="order_number" maxlength="120" value="{$odzw_order_number|escape:'html':'UTF-8'}" required>
-          {if !$odzw_items}
+          {if !$odzw_items && $odzw_guest_methods}
             <details class="odzw-verify"{if $odzw_notice || $odzw_errors} open{/if}>
               <summary>Načítať položky z objednávky</summary>
-              <p>Pre načítanie zadajte číselné ID a e-mail použitý pri objednávke. Ak sa overenie nepodarí, pokračujte ručným vyplnením položiek.</p>
-              <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="request_code" formnovalidate>Poslať kód</button>
-              <div class="odzw-code">
-                <label for="odzw-code">Šesťmiestny kód
-                  <input id="odzw-code" class="form-control" name="verification_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
-                </label>
-                <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="verify_code" formnovalidate>Overiť a načítať</button>
-              </div>
+              <p>Zadajte číselné ID a e-mail použitý pri objednávke. Položky môžete kedykoľvek vyplniť aj ručne.</p>
+              {if isset($odzw_guest_methods.email)}
+                <div class="odzw-method">
+                  <h3>Kód z e-mailu</h3>
+                  <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="request_code" formnovalidate>Poslať kód</button>
+                  <div class="odzw-code">
+                    <label for="odzw-code">Šesťmiestny kód
+                      <input id="odzw-code" class="form-control" name="verification_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
+                    </label>
+                    <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="verify_code" formnovalidate>Overiť kód a načítať</button>
+                  </div>
+                </div>
+              {/if}
+              {if isset($odzw_guest_methods.postcode)}
+                <div class="odzw-method">
+                  <h3>PSČ z objednávky</h3>
+                  <div class="odzw-code">
+                    <label for="odzw-postcode">PSČ z dodacej alebo fakturačnej adresy
+                      <input id="odzw-postcode" class="form-control" name="order_postcode" autocomplete="postal-code" maxlength="32">
+                    </label>
+                    <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="verify_postcode" formnovalidate>Overiť PSČ a načítať</button>
+                  </div>
+                </div>
+              {/if}
+              {if isset($odzw_guest_methods.basic)}
+                <div class="odzw-method">
+                  <h3>Bez kódu a PSČ</h3>
+                  <button type="submit" class="btn btn-outline-primary" name="withdrawal_action" value="lookup_basic" formnovalidate>Načítať podľa ID a e-mailu</button>
+                </div>
+              {/if}
             </details>
           {/if}
         </fieldset>

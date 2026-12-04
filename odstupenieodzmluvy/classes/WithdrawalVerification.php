@@ -93,18 +93,50 @@ class WithdrawalVerification
         );
     }
 
-    public static function allowPublicAction($shopId, $action, $limit)
+    public static function createItemGrant(Order $order, $email, $csrf, $method)
+    {
+        $expires = time() + 1800;
+
+        return $method . ':' . $expires . ':' . self::signItemGrant($order, $email, $csrf, $method, $expires);
+    }
+
+    public static function acceptsItemGrant(Order $order, $email, $csrf, $grant, array $enabled)
+    {
+        if (!preg_match('/\A(postcode|basic):([0-9]{1,10}):([0-9a-f]{64})\z/', $grant, $parts)
+            || !isset($enabled[$parts[1]]) || (int) $parts[2] <= time()) {
+            return false;
+        }
+
+        return hash_equals(self::signItemGrant($order, $email, $csrf, $parts[1], $parts[2]), $parts[3]);
+    }
+
+    private static function signItemGrant(Order $order, $email, $csrf, $method, $expires)
+    {
+        $scope = implode(':', [
+            'odzw-items', (int) $order->id_shop, (int) $order->id,
+            self::identityKey($email, $csrf), $method, $expires,
+        ]);
+
+        return hash_hmac('sha256', $scope, _COOKIE_KEY_);
+    }
+
+    public static function allowPublicAction($shopId, $action, $limit, $orderId = null)
     {
         $db = Db::getInstance();
         $now = time();
         $expiry = $now - ($now % 600) + 600;
-        $key = hash_hmac('sha256', (int) $shopId . ':' . $action . ':' . Tools::getRemoteAddr(), _COOKIE_KEY_);
+        $subject = $orderId === null ? Tools::getRemoteAddr() : 'order:' . (int) $orderId;
+        $key = hash_hmac('sha256', (int) $shopId . ':' . $action . ':' . $subject, _COOKIE_KEY_);
         $table = _DB_PREFIX_ . self::RATE_TABLE;
-        $db->execute('INSERT INTO `' . $table . '` (bucket_key, expires_at) VALUES ("' . $key . '", ' . $expiry . ')
-                      ON DUPLICATE KEY UPDATE attempts = LEAST(attempts + 1, 65535)', false);
+        if (!$db->execute('INSERT INTO `' . $table . '` (bucket_key, expires_at) VALUES ("' . $key . '", ' . $expiry . ')
+                           ON DUPLICATE KEY UPDATE attempts = LEAST(attempts + 1, 65535)', false)) {
+            return false;
+        }
 
-        return (int) $db->getValue('SELECT attempts FROM `' . $table . '`
-            WHERE bucket_key = "' . $key . '" AND expires_at = ' . $expiry, false) <= $limit;
+        $attempts = (int) $db->getValue('SELECT attempts FROM `' . $table . '`
+            WHERE bucket_key = "' . $key . '" AND expires_at = ' . $expiry, false);
+
+        return $attempts > 0 && $attempts <= $limit;
     }
 
     public static function purge()

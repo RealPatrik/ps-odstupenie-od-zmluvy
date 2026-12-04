@@ -25,6 +25,8 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
     private $manual = false;
     private $notice = '';
     private $receipt;
+    private $guestMethods = [];
+    private $itemGrant = '';
 
     public function init()
     {
@@ -32,6 +34,11 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
         header('Cache-Control: no-store, private, max-age=0');
         $this->shopId = (int) $this->context->shop->id;
         $this->isAccountForm = $this->context->customer->isLogged() && $this->input('manual') !== '1';
+        if (!$this->isAccountForm) {
+            $this->guestMethods = Odstupenieodzmluvy::guestMethods($this->shopId);
+            $grant = $_POST['item_grant'] ?? '';
+            $this->itemGrant = is_string($grant) ? $grant : '';
+        }
         $this->csrf = (string) $this->context->cookie->odzw_csrf;
         if (!preg_match('/\A[0-9a-f]{64}\z/D', $this->csrf)) {
             $this->csrf = bin2hex(random_bytes(32));
@@ -76,14 +83,23 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
             return;
         }
 
-        if ($action === 'request_code' && !$this->isAccountForm) {
-            $this->requestCode();
-
-            return;
-        }
-
-        if ($action === 'verify_code' && !$this->isAccountForm) {
-            $this->verifyCode();
+        $lookupActions = [
+            'request_code' => 'email',
+            'verify_code' => 'email',
+            'verify_postcode' => 'postcode',
+            'lookup_basic' => 'basic',
+        ];
+        if (!$this->isAccountForm && isset($lookupActions[$action])) {
+            $method = $lookupActions[$action];
+            if (!isset($this->guestMethods[$method])) {
+                $this->errors[] = 'Táto možnosť načítania položiek nie je dostupná. Položky môžete vyplniť ručne.';
+            } elseif ($action === 'request_code') {
+                $this->requestCode();
+            } elseif ($action === 'verify_code') {
+                $this->verifyCode();
+            } else {
+                $this->lookupItems($method);
+            }
 
             return;
         }
@@ -131,6 +147,8 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
             'odzw_receipt' => $this->receipt,
             'odzw_token' => $this->csrf,
             'odzw_request_key' => $this->requestKey,
+            'odzw_guest_methods' => $this->guestMethods,
+            'odzw_item_grant' => $this->items ? $this->itemGrant : '',
         ]);
         $this->setTemplate('module:odstupenieodzmluvy/views/templates/front/form.tpl');
     }
@@ -156,9 +174,40 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
             return;
         }
 
+        $this->showGuestItems();
+    }
+
+    private function lookupItems($method)
+    {
+        $error = 'Položky sa nepodarilo načítať. Skontrolujte údaje, skúste inú možnosť alebo vyplňte položky ručne.';
+        if (!WithdrawalVerification::allowPublicAction($this->shopId, 'lookup_items', 20)) {
+            $this->errors[] = $error;
+
+            return;
+        }
+
+        $order = $this->guestOrder();
+        if (!$order || ($method === 'postcode'
+            && (!WithdrawalVerification::allowPublicAction($this->shopId, 'postcode', 5, (int) $order->id)
+                || !WithdrawalOrders::matchesPostcode($order, $this->input('order_postcode'))))) {
+            $this->errors[] = $error;
+
+            return;
+        }
+
+        $this->itemGrant = WithdrawalVerification::createItemGrant($order, $this->email, $this->csrf, $method);
+        $this->showGuestItems();
+    }
+
+    private function showGuestItems()
+    {
         $this->manual = false;
         $this->loadItems();
-        $this->notice = 'Objednávka bola overená. Vyberte položky, ktorých sa odstúpenie týka.';
+        if ($this->items) {
+            $this->notice = 'Položky boli načítané. Vyberte položky, ktorých sa odstúpenie týka.';
+        } else {
+            $this->notice = 'Pre objednávku nie sú dostupné položky. Môžete ich vyplniť ručne.';
+        }
     }
 
     private function guestOrder()
@@ -182,9 +231,10 @@ class OdstupenieodzmluvyFormModuleFrontController extends ModuleFrontController
                 $this->order = $order;
             }
         } else {
-            // The public lookup only reveals items after the caller proves access to the order email.
             $order = $this->guestOrder();
-            if ($order && WithdrawalVerification::isVerified($order, $this->email, $this->csrf)) {
+            if ($order && (WithdrawalVerification::acceptsItemGrant(
+                $order, $this->email, $this->csrf, $this->itemGrant, $this->guestMethods
+            ) || (isset($this->guestMethods['email']) && WithdrawalVerification::isVerified($order, $this->email, $this->csrf)))) {
                 $this->order = $order;
             }
         }

@@ -71,6 +71,35 @@ class WithdrawalOrders
         return Validate::isLoadedObject($customer) ? trim($customer->email) : '';
     }
 
+    public static function matchesPostcode(Order $order, $postcode)
+    {
+        $entered = self::normalizePostcode($postcode);
+        if ($entered === '' || !Validate::isPostCode($entered)) {
+            return false;
+        }
+
+        $addressIds = array_unique([(int) $order->id_address_delivery, (int) $order->id_address_invoice]);
+        foreach ($addressIds as $id) {
+            if ($id < 1) {
+                continue;
+            }
+
+            $address = new Address($id);
+            if (Validate::isLoadedObject($address)
+                && hash_equals(self::normalizePostcode((string) $address->postcode), $entered)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function normalizePostcode($postcode)
+    {
+        // Compare with the saved address even if the country format has since changed.
+        return strtoupper(preg_replace('/[\p{Z}\s]+/u', '', $postcode) ?? '');
+    }
+
     public static function items(Order $order)
     {
         $items = [];

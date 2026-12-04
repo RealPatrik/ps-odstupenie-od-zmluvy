@@ -14,8 +14,18 @@ Samostatný modul pre PrestaShop so slovenským zákazníckym formulárom a evid
 
 - Prihlásený zákazník vidí objednávky svojho účtu v aktuálnom obchode. Položky načíta výber objednávky, prípadne tlačidlo **Načítať položky**.
 - Farebné označenie vychádza z posledného zaznamenaného prechodu objednávky do stavu **Doručené**. Pri chýbajúcom zázname sa zobrazí **Doručenie neevidované**. Označenie je orientačné a dostupnosť podania neobmedzuje.
-- Hosť môže položky opísať ručne aj pri neznámom ID objednávky. Na ich zobrazenie z objednávky použije číselné ID, e-mail použitý pri objednávke a overovací kód zaslaný na tento e-mail.
+- Hosť môže položky opísať ručne aj pri neznámom ID objednávky. Na načítanie položiek musí zadať číselné ID a e-mail použitý pri objednávke a použiť jednu z možností povolených obchodníkom.
 - Podanie sa uloží pred pokusom o odoslanie správ. Stav **Prijaté poštou** znamená, že odoslanie prijala poštová služba PrestaShopu. Doručenie do schránky závisí od poštovej služby.
+
+## Možnosti načítania položiek hosťom
+
+V nastaveniach modulu možno povoliť jednu alebo viac možností. Pri novej inštalácii aj po aktualizácii z v0.1.0 sa predvolene používa iba jednorazový kód zaslaný e-mailom.
+
+- **Kód z e-mailu**. Hosť zadá kód zaslaný na adresu objednávky.
+- **PSČ z objednávky**. Platí uložené PSČ z dodacej alebo fakturačnej adresy. Porovnanie ignoruje medzery a veľkosť písmen. Písmená, číslice, pomlčky a úvodné nuly zostávajú súčasťou porovnania.
+- **Bez kódu a PSČ**. Modul skontroluje zhodu ID a e-mailu. Táto možnosť poskytuje najslabšiu ochranu a musí sa výslovne zapnúť.
+
+Ak obchodník vypne všetky možnosti, hosť stále môže podať ručne vyplnené oznámenie. Aktualizácia z v0.1.0 nevyžaduje odinštalovanie modulu.
 
 ## Opakovanie e-mailov po výpadku
 

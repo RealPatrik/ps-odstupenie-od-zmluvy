@@ -103,6 +103,17 @@ fieldset.odzw-section > legend {
     margin-top: 0.6rem;
 }
 
+.odzw-method {
+    margin-top: 1rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid #dce5e1;
+}
+
+.odzw-method h3 {
+    margin-bottom: 0.65rem;
+    font-size: 1rem;
+}
+
 .odzw-code, .odzw-item {
     display: flex;
     align-items: flex-end;
